@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Raiku Simulation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
+        rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .glass-panel {
+            background-color: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(30, 41, 59, 0.5);
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        background: '#020617',
+                        surface: '#0f172a',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+
+<body class="bg-background text-slate-100 min-h-screen p-8">
+
+    <header class="mb-8 flex justify-between items-center border-b border-slate-800 pb-6 max-w-7xl mx-auto">
+        <div>
+            <h1 class="text-3xl font-bold bg-gradient-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent">
+                Raiku vs Jito
+            </h1>
+            <p class="text-slate-400 mt-1">Transaction Ordering Execution Model Comparison</p>
+        </div>
+        <div class="flex gap-3">
+            <button id="startBtn" onclick="startSimulation()"
+                class="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-md font-medium transition-colors">
+                <i data-lucide="play" class="w-4 h-4"></i> Start Backtest
+            </button>
+            <button id="pauseBtn" onclick="stopSimulation()"
+                class="hidden flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-500 rounded-md font-medium transition-colors">
+                <i data-lucide="pause" class="w-4 h-4"></i> Pause
+            </button>
+            <button onclick="resetSimulation()"
+                class="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-md font-medium transition-colors border border-slate-700">
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+
+        <!-- Auction Model Card -->
+        <div class="glass-panel rounded-xl p-6 border-l-4 border-l-red-500">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-semibold text-red-400 flex items-center gap-2">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i> Auction-Based (Jito)
+                </h2>
+                <span class="text-xs font-mono bg-slate-900 px-2 py-1 rounded text-slate-400">Slot: <span
+                        class="current-slot">0</span></span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <div class="bg-slate-900/50 p-3 rounded-lg border border-slate-800">
+                    <div class="text-slate-500 text-xs uppercase tracking-wider mb-1">Ordering Fairness</div>
+                    <div id="auction-fairness" class="text-2xl font-bold font-mono text-red-400">100.0%</div>
+                </div>
+                <div class="bg-slate-900/50 p-3 rounded-lg border border-slate-800">
+                    <div class="text-slate-500 text-xs uppercase tracking-wider mb-1">Execution Variance</div>
+                    <div id="auction-variance" class="text-2xl font-bold font-mono text-orange-400">0.00 slots</div>
+                </div>
+                <div class="bg-slate-900/50 p-3 rounded-lg border border-slate-800">
+                    <div class="text-slate-500 text-xs uppercase tracking-wider mb-1">MEV Capture</div>
+                    <div id="auction-mev" class="text-2xl font-bold font-mono text-yellow-400">0.0%</div>
+                </div>
+                <div class="bg-slate-900/50 p-3 rounded-lg border border-slate-800">
+                    <div class="text-slate-500 text-xs uppercase tracking-wider mb-1">Critical Success</div>
+                    <div id="auction-success" class="text-2xl font-bold font-mono text-red-300">100.0%</div>
+                </div>
+            </div>
+
+            <div class="h-48 w-full">
+                <canvas id="auctionChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Deterministic Model Card -->
+        <div class="glass-panel rounded-xl p-6 border-l-4 border-l-emerald-500">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-semibold text-emerald-400 flex items-center gap-2">
+                    <i data-lucide="shield-check" class="w-5 h-5"></i> Deterministic (Raiku)
+                </h2>
+                <span class="text-xs font-mono bg-slate-900 px-2 py-1 rounded text-slate-400">Slot: <span
+                        class="current-slot">0</span></span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <div class="bg-slate-900/50 p-3 rounded-lg border border-slate-800">
+                    <div class="text-slate-500 text-xs uppercase tracking-wider mb-1">Ordering Fairness</div>
+                    <div id="raiku-fairness" class="text-2xl font-bold font-mono text-emerald-400">100.0%</div>
+                </div>
+                <div class="bg-slate-900/50 p-3 rounded-lg border border-slate-800">
+                    <div class="text-slate-500 text-xs uppercase tracking-wider mb-1">Execution Variance</div>
+                    <div id="raiku-variance" class="text-2xl font-bold font-mono text-emerald-300">0.00 slots</div>
+                </div>
+                <div class="bg-slate-900/50 p-3 rounded-lg border border-slate-800">
+                    <div class="text-slate-500 text-xs uppercase tracking-wider mb-1">MEV Capture</div>
+                    <div id="raiku-mev" class="text-2xl font-bold font-mono text-teal-400">0.0%</div>
+                </div>
+                <div class="bg-slate-900/50 p-3 rounded-lg border border-slate-800">
+                    <div class="text-slate-500 text-xs uppercase tracking-wider mb-1">Critical Success</div>
+                    <div id="raiku-success" class="text-2xl font-bold font-mono text-green-400">100.0%</div>
+                </div>
+            </div>
+
+            <div class="h-48 w-full">
+                <canvas id="raikuChart"></canvas>
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="max-w-7xl mx-auto mt-12 text-center text-slate-500 text-sm pb-8">
+        <p>&copy; 2025 nauelverse. All rights reserved.</p>
+    </footer>
+
+    <div class="max-w-7xl mx-auto glass-panel rounded-xl p-6">
+        <h3 class="text-lg font-semibold mb-4 text-slate-200">Live Comparative Analysis</h3>
+        <div class="h-64 w-full">
+            <canvas id="comparisonChart"></canvas>
+        </div>
+    </div>
+
+    <script>
+        // --- Simulation Engine Logic ---
+        const SLOTS_PER_SECOND = 2.5;
+        const MEV_PROBABILITY = 0.3;
+        const AUCTION_REORDER_RATE = 0.35;
+        const CRITICAL_FAILURE_RATE_AUCTION = 0.21;
+
+        class SimulationEngine {
+            generateTransactions(slot, count) {
+                const txs = [];
+                for (let i = 0; i < count; i++) {
+                    const isCritical = Math.random() < 0.15;
+                    const type = isCritical
+                        ? (Math.random() > 0.5 ? 'liquidation' : 'oracle_update')
+                        : (Math.random() > 0.7 ? 'swap' : 'transfer');
+
+                    txs.push({
+                        id: `tx-${slot}-${i}`,
+                        type,
+                        submissionTime: slot,
+                        intendedSlot: slot + Math.floor(Math.random() * 3),
+                        priority: Math.floor(Math.random() * 1000),
+                        isCritical,
+                        computeUnits: 20000 + Math.floor(Math.random() * 100000),
+                        sender: `user-${Math.floor(Math.random() * 100)}`,
+                        amount: Math.random() * 1000
+                    });
+                }
+                return txs;
+            }
+
+            processAuctionBlock(slot, incomingTxs) {
+                let processedTxs = [...incomingTxs];
+                let mevExtracted = 0;
+                let fairnessScore = 100;
+                let varianceScore = 0;
+                let criticalFailures = 0;
+
+                if (Math.random() < MEV_PROBABILITY) {
+                    const reorderCount = Math.floor(processedTxs.length * AUCTION_REORDER_RATE);
+                    for (let i = 0; i < reorderCount; i++) {
+                        const idx1 = Math.floor(Math.random() * processedTxs.length);
+                        const idx2 = Math.floor(Math.random() * processedTxs.length);
+                        [processedTxs[idx1], processedTxs[idx2]] = [processedTxs[idx2], processedTxs[idx1]];
+                    }
+                    mevExtracted = Math.random() * 100;
+                    fairnessScore -= (reorderCount / processedTxs.length) * 100;
+                }
+
+                const bumpedTxs = processedTxs.filter(tx => tx.priority < 100 && Math.random() < 0.2);
+                processedTxs = processedTxs.filter(tx => !bumpedTxs.includes(tx));
+                varianceScore += bumpedTxs.length * 4.7;
+
+                processedTxs.forEach(tx => {
+                    if (tx.isCritical && Math.random() < CRITICAL_FAILURE_RATE_AUCTION) {
+                        criticalFailures++;
+                    }
+                });
+
+                return {
+                    slot,
+                    transactions: processedTxs,
+                    mevExtracted,
+                    fairnessScore: Math.max(0, fairnessScore),
+                    varianceScore,
+                    criticalFailures
+                };
+            }
+
+            processDeterministicBlock(slot, incomingTxs) {
+                const processedTxs = [...incomingTxs].sort((a, b) => {
+                    if (a.intendedSlot !== b.intendedSlot) return a.intendedSlot - b.intendedSlot;
+                    return parseInt(a.id.split('-')[2]) - parseInt(b.id.split('-')[2]);
+                });
+
+                return {
+                    slot,
+                    transactions: processedTxs,
+                    mevExtracted: 0,
+                    fairnessScore: 100,
+                    varianceScore: 0,
+                    criticalFailures: 0
+                };
+            }
+        }
+
+        // --- App Logic ---
+        let engine = new SimulationEngine();
+        let intervalId = null;
+        let currentSlot = 0;
+
+        let auctionMetrics = { orderingFairness: 100, executionVariance: 0, mevCaptureRate: 0, criticalSuccessRate: 100, totalTransactions: 0 };
+        let raikuMetrics = { orderingFairness: 100, executionVariance: 0, mevCaptureRate: 0, criticalSuccessRate: 100, totalTransactions: 0 };
+
+        // Charts
+        const chartConfig = {
+            type: 'line',
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: false,
+                scales: {
+                    x: { display: false },
+                    y: { display: false, min: 0, max: 100 }
+                },
+                plugins: { legend: { display: false } },
+                elements: { point: { radius: 0 } }
+            }
+        };
+
+        const auctionChart = new Chart(document.getElementById('auctionChart'), {
+            ...chartConfig,
+            data: {
+                labels: Array(50).fill(''),
+                datasets: [
+                    { data: Array(50).fill(100), borderColor: '#ef4444', borderWidth: 2, tension: 0.4 },
+                    { data: Array(50).fill(0), borderColor: '#f97316', borderWidth: 2, tension: 0.4 }
+                ]
+            }
+        });
+
+        const raikuChart = new Chart(document.getElementById('raikuChart'), {
+            ...chartConfig,
+            data: {
+                labels: Array(50).fill(''),
+                datasets: [
+                    { data: Array(50).fill(100), borderColor: '#10b981', borderWidth: 2, tension: 0.4 },
+                    { data: Array(50).fill(0), borderColor: '#14b8a6', borderWidth: 2, tension: 0.4 }
+                ]
+            }
+        });
+
+        const comparisonChart = new Chart(document.getElementById('comparisonChart'), {
+            type: 'bar',
+            data: {
+                labels: ['Fairness', 'Critical Success', 'MEV Resistance'],
+                datasets: [
+                    { label: 'Auction', data: [100, 100, 100], backgroundColor: '#ef4444' },
+                    { label: 'Deterministic', data: [100, 100, 100], backgroundColor: '#10b981' }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { y: { beginAtZero: true, max: 100 }, x: { grid: { display: false } } },
+                plugins: { legend: { position: 'top', labels: { color: '#94a3b8' } } }
+            }
+        });
+
+        function updateMetrics(current, block) {
+            return {
+                orderingFairness: (current.orderingFairness * 0.9) + (block.fairnessScore * 0.1),
+                executionVariance: (current.executionVariance * 0.9) + (block.varianceScore * 0.1),
+                mevCaptureRate: (current.mevCaptureRate * 0.95) + ((block.mevExtracted > 0 ? 18.2 : 0) * 0.05),
+                criticalSuccessRate: (current.criticalSuccessRate * 0.95) + ((1 - (block.criticalFailures / (block.transactions.filter(t => t.isCritical).length || 1))) * 100 * 0.05),
+                totalTransactions: current.totalTransactions + block.transactions.length
+            };
+        }
+
+        function updateUI() {
+            document.querySelectorAll('.current-slot').forEach(el => el.textContent = currentSlot);
+
+            // Update Auction UI
+            document.getElementById('auction-fairness').textContent = auctionMetrics.orderingFairness.toFixed(1) + '%';
+            document.getElementById('auction-variance').textContent = auctionMetrics.executionVariance.toFixed(2) + ' slots';
+            document.getElementById('auction-mev').textContent = auctionMetrics.mevCaptureRate.toFixed(1) + '%';
+            document.getElementById('auction-success').textContent = auctionMetrics.criticalSuccessRate.toFixed(1) + '%';
+
+            // Update Raiku UI
+            document.getElementById('raiku-fairness').textContent = raikuMetrics.orderingFairness.toFixed(1) + '%';
+            document.getElementById('raiku-variance').textContent = raikuMetrics.executionVariance.toFixed(2) + ' slots';
+            document.getElementById('raiku-mev').textContent = raikuMetrics.mevCaptureRate.toFixed(1) + '%';
+            document.getElementById('raiku-success').textContent = raikuMetrics.criticalSuccessRate.toFixed(1) + '%';
+
+            // Update Charts
+            updateLineChart(auctionChart, auctionMetrics.orderingFairness, auctionMetrics.criticalSuccessRate); // Using success rate as second line for viz variety
+            updateLineChart(raikuChart, raikuMetrics.orderingFairness, raikuMetrics.criticalSuccessRate);
+
+            comparisonChart.data.datasets[0].data = [
+                auctionMetrics.orderingFairness,
+                auctionMetrics.criticalSuccessRate,
+                100 - auctionMetrics.mevCaptureRate
+            ];
+            comparisonChart.data.datasets[1].data = [
+                raikuMetrics.orderingFairness,
+                raikuMetrics.criticalSuccessRate,
+                100 - raikuMetrics.mevCaptureRate
+            ];
+            comparisonChart.update('none');
+        }
+
+        function updateLineChart(chart, val1, val2) {
+            chart.data.datasets[0].data.shift();
+            chart.data.datasets[0].data.push(val1);
+            chart.data.datasets[1].data.shift();
+            chart.data.datasets[1].data.push(val2); // Just visualizing another metric
+            chart.update('none');
+        }
+
+        function runTick() {
+            currentSlot++;
+            const txs = engine.generateTransactions(currentSlot, 20);
+            const auctionBlock = engine.processAuctionBlock(currentSlot, txs);
+            const raikuBlock = engine.processDeterministicBlock(currentSlot, txs);
+
+            auctionMetrics = updateMetrics(auctionMetrics, auctionBlock);
+            raikuMetrics = updateMetrics(raikuMetrics, raikuBlock);
+
+            updateUI();
+        }
+
+        function startSimulation() {
+            if (intervalId) return;
+            document.getElementById('startBtn').classList.add('hidden');
+            document.getElementById('pauseBtn').classList.remove('hidden');
+            intervalId = setInterval(runTick, 500);
+        }
+
+        function stopSimulation() {
+            if (!intervalId) return;
+            clearInterval(intervalId);
+            intervalId = null;
+            document.getElementById('startBtn').classList.remove('hidden');
+            document.getElementById('pauseBtn').classList.add('hidden');
+        }
+
+        function resetSimulation() {
+            stopSimulation();
+            currentSlot = 0;
+            engine = new SimulationEngine();
+            auctionMetrics = { orderingFairness: 100, executionVariance: 0, mevCaptureRate: 0, criticalSuccessRate: 100, totalTransactions: 0 };
+            raikuMetrics = { orderingFairness: 100, executionVariance: 0, mevCaptureRate: 0, criticalSuccessRate: 100, totalTransactions: 0 };
+            updateUI();
+        }
+
+        // Initialize Icons
+        lucide.createIcons();
+    </script>
+</body>
+
+</html>
